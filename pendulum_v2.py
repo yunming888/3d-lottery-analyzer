@@ -58,6 +58,8 @@ SUM_Q = (0.20, 0.80)     # U4：首选分位带
 SUM_Q_WIDE = (0.10, 0.90)
 PER_POS = (3, 3, 2)
 MAX_NOTES = 20
+MIN_NOTES = 8            # O3：单期注数下限；带内不足时回退到 P10–P90 宽带
+FINAL_MAX = 13           # O3：单期最终注数上限，把「动态 8~13」变成真实区间
 DIVERSITY_MIN = 1 / 3    # U5：三区互异注数占比下限
 
 DISCLAIMER = (
@@ -213,24 +215,37 @@ def analyze_v2(records_asc: list, per_pos=PER_POS, max_notes=MAX_NOTES) -> dict:
     def _keep2(c):
         return len(set(c["zones"])) >= 2  # U5 禁止三位同区
 
-    notes = [c for c in combos if _keep1(c) and _keep2(c)] or \
-            [c for c in combos if (band_wide[0] <= c["sum_val"] <= band_wide[1]) and _keep2(c)] or \
-            [c for c in combos if _keep2(c)] or combos
-    notes = notes[:max_notes]
+    # O3 分级保留：优先和值带内；不足 MIN_NOTES 时回退到 P10–P90 宽带，避免单期注数坍缩
+    _final_max = min(max_notes, FINAL_MAX)
+    tier_band = [c for c in combos if _keep1(c) and _keep2(c)]
+    tier_wide = [c for c in combos if (band_wide[0] <= c["sum_val"] <= band_wide[1]) and _keep2(c)]
+    tier_zone = [c for c in combos if _keep2(c)]
+    if len(tier_band) >= MIN_NOTES:
+        notes, pool_stage = tier_band, "band"
+    elif len(tier_wide) >= MIN_NOTES:
+        notes, pool_stage = tier_wide, "band_wide"
+    elif tier_wide:
+        notes, pool_stage = tier_wide, "band_wide_short"
+    elif tier_zone:
+        notes, pool_stage = tier_zone, "zone_only"
+    else:
+        notes, pool_stage = list(combos), "all"
+    notes = notes[:_final_max]
 
     # U5 多样性：若三区互异占比不足，补入该类注
     diverse = [c for c in combos if len(set(c["zones"])) == 3]
     if notes and len([c for c in notes if len(set(c["zones"])) == 3]) < DIVERSITY_MIN * len(notes):
         need = int(DIVERSITY_MIN * len(notes)) - len([c for c in notes if len(set(c["zones"])) == 3])
         extra = [c for c in diverse if c not in notes][:need]
-        notes = (notes + extra)[:max_notes]
+        notes = (notes + extra)[:_final_max]
 
     latest = records_asc[-1]
     return {"mode": "v2", "windows": WINDOWS, "window_w": WINDOW_W,
             "latest_qihao": latest.get("qihao"), "latest_date": latest.get("date"),
             "latest_nums": [int(latest[p]) for p, _ in POSITIONS],
             "positions": positions, "notes": notes, "note_count": len(notes),
-            "sum_band": band, "sum_band_wide": band_wide, "candidate_pool": len(combos)}
+            "sum_band": band, "sum_band_wide": band_wide, "candidate_pool": len(combos),
+            "pool_stage": pool_stage}
 
 
 # =====================================================
@@ -296,8 +311,12 @@ def render(res: dict, dist: dict, val1: dict | None = None, val2: dict | None = 
 
     L.append(f"## 二、候选直选号码（{res['note_count']} 注 · 随机采样·等同机选·无预测力）")
     L.append("")
-    L.append(f"- 候选池 {res['candidate_pool']} 注 → 和值带 {res['sum_band']} + 禁止三位同区 → "
-             f"保留 {res['note_count']} 注，成本 {res['note_count']*2} 元")
+    _stage_name = {"band": "和值带内", "band_wide": "宽带回退(P10-P90)",
+                   "band_wide_short": "宽带回退(P10-P90·不足8注)",
+                   "zone_only": "仅跨区约束", "all": "全池"}.get(res.get("pool_stage"), "—")
+    L.append(f"- 候选池 {res['candidate_pool']} 注 → 和值带 {res['sum_band']} / 宽带 {res['sum_band_wide']} "
+             f"+ 禁止三位同区 → {_stage_name} → 保留 {res['note_count']} 注（区间 {MIN_NOTES}~{FINAL_MAX}），"
+             f"成本 {res['note_count']*2} 元")
     L.append("")
     L.append("| # | 百 | 十 | 个 | 区域 | 和值 | 奇偶 |")
     L.append("|---|---|---|---|---|---|---|")

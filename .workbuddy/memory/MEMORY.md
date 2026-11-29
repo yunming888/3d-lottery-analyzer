@@ -27,7 +27,9 @@
 - 每日核对：四品种均出号（休市/非开奖日除外）、无「⚠️ 运行告警」、无静默 0 注、红线声明完整；异常信号 = 静默出 0 注。
 
 ## 选号引擎（当前版本）
-- **3D = 钟摆v2（主线直选，动态 8~13 注）+ 大小形态v1（A/B 各8注=16注）**；**dlt/ssq/qlc = v3**（`ENGINE_VERSION` 在 analyze.py 及各 selector.py / size_pattern_daily.py；换引擎须同步）。
+- **3D = 钟摆v2（主线直选，动态 8~13 注）+ 大小形态v1（A/B 各8注=16注）**；
+- **钟摆v2 候选池修法 O3（2026-11-30 云明批准，12-01 05:00 起生效）**：`pendulum_v2.py` 过滤链改**分级保留**——`band`(带内) → 不足 `MIN_NOTES=8` 回退 `band_wide`(P10-P90) → 仍不足标 `band_wide_short` → `zone_only` → `all`；最终截断 `min(max_notes, FINAL_MAX=13)`。**池仍 18 注（PER_POS=(3,3,2) 未动）、analyze.py 调用点未动、结算/台账结构未动**。根因＝18 注池 + 和值带单边截断（12/30 期带下限空转）。30 期 walk-forward：均值 8.4→10.3、<8 注 15/30→3/30、范围 1~14→5~13、日均成本 49→53 元。⚠️ 残差：3 期（2026309/2026315/2026318）因宽带内可跨区组合本身<8 仍未达下限，彻底消除需扩池（per_pos→(4,3,3)），待云明决策。备份 `data/backup/pendulum_v2.py.bak_20261130_o3`；报告 `data/reports/pendulum_pool_regression_2026-11-30.md`。**11-30 当日 22 注（钟摆6+形态16）按旧逻辑已挂出不回改**。
+- ⚠️ 坑：只把 `PER_POS` 调成 (4,3,3) 会更糟——`analyze_v2` 的 `while prod>max_notes` 从**末位（个位）**递减得 (4,3,1)=12 注，必须同步调 `max_notes`。**dlt/ssq/qlc = v3**（`ENGINE_VERSION` 在 analyze.py 及各 selector.py / size_pattern_daily.py；换引擎须同步）。
 - 3D 2026-09-28 起纯直选（组六玩法彻底移除），2026-09-29 起主线切钟摆v2：`analyze.PENDULUM_MODE=True`、`DEFAULT_PUSH_TYPE="钟摆直选"`；多窗口融合(10/30/60)+z值标准化+极值回撤+和值分位带(P20-P80)+跨区约束。置换检验 z=1.59 不显著，**无概率优势**，仅结构偏好。
 - 结算：直选精确命中（三位同位同值）1040 元/注；组选集合相同不算中奖；去重按 (百,十,个) 位置元组，禁止组选集合归并。"组六"字样仅剩形态统计（展示用，不参与出号）。组六连出熔断已取消，仍停投的只有休市与数据滞后。
 - **大小形态两组已并入 3D 主台账（勿回退）**：`size_pattern_daily.py` 只出号（纯函数、不写状态、不单独结算）；`daily_review.py` 把 16 注追加进 `generate_recommendations()` 写进 `profit_loss.json` 同一条记录；`settle_pending()` 统一结算、`calc_summary()` 统一累计，四品种合计自动包含。**无第二份台账/独立结算/跨模块写回**。A「大大小」/B「大小小」固定形态，每日按各位该侧近100期频率 TOP2 重算（复用 `position_pattern.build_notes`）。
