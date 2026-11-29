@@ -7,3 +7,7 @@ __pycache__/
 *.corrupt-*
 .edge_profile/
 .*.ref/
+
+# zx500 浏览器 profile 与 cookie 含会话凭证，禁止入库
+data/zx500/profile/
+data/zx500/cookies.json
