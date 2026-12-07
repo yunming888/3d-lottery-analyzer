@@ -114,6 +114,7 @@
 - 昨日段：微信+报告两处齐全，按「钟摆8/A组8/B组8」拆分；Python 读 profit_loss.json 2026-12-07 记录逐注核对，24 注完全一致 ✅。
 - 健康检查：26 注 ≥24、含「大小形态」字样、非静默0注、无其它品种号码（仅冻结说明）；红线标签齐全。⚠️ 脚本摘要模板仍写「26注钟摆直选」易误读（实为 10+16），手工摘要已澄清；连续第2日出现，建议后续改模板。未调用 present_files。
 - 公开资料：新增核对 2026327 官方开奖页；gitchrisqueen/lottery-guru pushed_at 12-06（cron 非新版本），其余沿用；未检出规则/派奖变化。
+- git：本地 commit **5175b9a**（5 files changed, +636/-17）成功；`pull --rebase`/`push origin master` 两次均失败——`Failed to connect to github.com:443`（curl 15s 超时，环境无代理）。本地工作已保存，待网络恢复后补 push；历史 author 为 yunming888 <212150@qq.com>，本次已设为仓内 local config（此前未设，首次 commit 报 Author identity unknown）。
 
 ### 2026-12-07 07:37 ✅（v2.0 第9跑 · 周一 · --3d-only）
 - 脚本 exit 0，无「⚠️ 运行告警」，数据新鲜度 3D gap=0（中福彩官方主源，抓至 2026326）。报告 unified_2026-12-07.md + 日报 2026-12-07.md。
