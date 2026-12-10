@@ -115,13 +115,13 @@
 - 昨日段：微信+报告两处齐全，按「钟摆10/A组8/B组8」拆分；Python 只读 profit_loss.json 2026-12-09 记录逐注核对，26 注完全一致 ✅（钟摆第10注确为 585）。
 - 健康检查：25 注 ≥24、含「大小形态」字样、非静默0注、无其它品种号码（仅冻结说明）；红线标签齐全。⚠️ 脚本摘要模板仍把总数 25 注写成「25注钟摆直选」（实为 9+16），连续第4日出现，微信摘要已手工澄清；建议改展示层模板。未调用 present_files。
 - 公开资料：中福彩 2026329 开奖页原文已核实；gitchrisqueen/lottery-guru pushed_at=2026-12-08T20:37:27Z、ai-caipiao/ai-caipiao pushed_at=2026-12-09T00:56:48Z（均 cron/数据同步非新版本）；未检出规则/派奖变化。
-- git：本地 commit **cbb5ca0**（5 files changed, +634/-19）成功；`pull --rebase` 与 `push origin master` 均报 `Recv failure: Connection was reset`（exit 128，环境无代理）。本地 HEAD cbb5ca0，origin/master 仍停在 b11fe41，本地 ahead 4（含 12-08/12-09 未推提交）。本地数据完整，待网络恢复补推。
+- git：本地 commit **cbb5ca0**（5 files changed, +634/-19）成功；`pull --rebase` 与 `push origin master` 均报 `Recv failure: Connection was reset`（exit 128，环境无代理）。本地 HEAD cbb5ca0，origin/master 仍停在 b11fe41，本地 ahead 4（含 12-08/12-09 未推提交）。本地数据完整，**2026-12-10 08:xx 已补推成功**（远端至 8b69b02）。
 
 ### 2026-12-10 08:0x ✅（大小形态v1→v2 改造）
 - 云明「改一下大小形态选号方式 + 检索最新研究」→ 四选一选定 A：两组形态由固定「大大小/大小小」改为近100期八形态频率 TOP2 动态选取。`V2_EFFECTIVE_FROM=2026-12-11`，历史不回改；`EFFECTIVE_FROM=2026-11-05` 保持不变（昨日段拆分依赖）。
 - 检索：仅民间形态统计（搜狐金彩 12-05、中彩网 12-09），无新学术研究/开源新版本；原文均声明随机性、无预测力。本地检验 221 期八形态 χ²=4.05 p=0.7757、转移 χ²=49.99 p=0.4337，均不显著。
 - 回测 119 期：v1 命中 2 注 / v2 命中 0 注（理论期望 1.9），差异不显著；明确「改结构偏好、不改胜率」。11-05 起大小形态累计 560 注 0 命中（期望 0.56），12-06 那次命中在钟摆主线第2注。
-- 改动 `size_pattern_daily.py` / `unified_review.py` / `daily_review.py`；py_compile、selftest、12-10(v1)/12-11(v2) 双日期 dry-run 全过。诊断报告 `data/reports/size_pattern_v2_diagnosis_2026-12-10.md`。git 见补记。
+- 改动 `size_pattern_daily.py` / `unified_review.py` / `daily_review.py`；py_compile、selftest、12-10(v1)/12-11(v2) 双日期 dry-run 全过。诊断报告 `data/reports/size_pattern_v2_diagnosis_2026-12-10.md`。git：本地 commit **8b69b02**（6 files changed, +241/-57），`push origin master` **成功**（b11fe41..8b69b02），本地与远端同步；此前 12-08~12-10 积压提交一并补推完成。
 
 ### 2026-12-09 05:02 ✅（v2.0 第11跑 · 周三 · --3d-only）
 - 脚本 exit 0，无「⚠️ 运行告警」，数据新鲜度 3D gap=0（中福彩官方主源，抓至 2026328）。报告 unified_2026-12-09.md + 日报 2026-12-09.md。
@@ -129,7 +129,7 @@
 - 昨日段：微信+报告两处齐全，按「钟摆10/A组8/B组8」拆分；Python 读 profit_loss.json 2026-12-08 记录逐注核对，26 注完全一致 ✅。
 - 健康检查：26 注 ≥24、含「大小形态」字样、非静默0注、无其它品种号码（仅冻结说明）；红线标签齐全。⚠️ 脚本摘要模板仍把 26 注写成「26注钟摆直选」（实为 10+16），已手工澄清，连续第3日出现，建议改模板。未调用 present_files。
 - 公开资料：两开源项目 GitHub API 复核（lottery-guru pushed_at 12-07、ai-caipiao 12-08，均 cron/数据同步非新版本）；2026328 官方开奖页原文已核实；未检出规则/派奖变化。
-- git：本地 commit **26d67da**（5 files changed, +636/-15）成功；`pull --rebase` up to date；`push origin master` **失败**——首次挂起 11 分钟后手动终止，快速重试报 `Recv failure: Connection was reset`（exit 128），环境无代理。本地 HEAD 26d67da，origin/master 停在 b11fe414，本地 ahead 3（12-08 的 5175b9a 亦未推上去）。本地工作已保存，待网络恢复后一并补 push。
+- git：本地 commit **26d67da**（5 files changed, +636/-15）成功；`pull --rebase` up to date；`push origin master` **失败**——首次挂起 11 分钟后手动终止，快速重试报 `Recv failure: Connection was reset`（exit 128），环境无代理。本地 HEAD 26d67da，origin/master 停在 b11fe414，本地 ahead 3（12-08 的 5175b9a 亦未推上去）。本地工作已保存，**2026-12-10 08:xx 已补 push 成功**（远端至 8b69b02）。
 
 ### 2026-12-08 05:05 ✅（v2.0 第10跑 · 周二 · --3d-only）
 - 脚本 exit 0，无「⚠️ 运行告警」，数据新鲜度 3D gap=0（官方主源抓至 2026327）。报告 unified_2026-12-08.md + 日报 2026-12-08.md。
@@ -137,7 +137,7 @@
 - 昨日段：微信+报告两处齐全，按「钟摆8/A组8/B组8」拆分；Python 读 profit_loss.json 2026-12-07 记录逐注核对，24 注完全一致 ✅。
 - 健康检查：26 注 ≥24、含「大小形态」字样、非静默0注、无其它品种号码（仅冻结说明）；红线标签齐全。⚠️ 脚本摘要模板仍写「26注钟摆直选」易误读（实为 10+16），手工摘要已澄清；连续第2日出现，建议后续改模板。未调用 present_files。
 - 公开资料：新增核对 2026327 官方开奖页；gitchrisqueen/lottery-guru pushed_at 12-06（cron 非新版本），其余沿用；未检出规则/派奖变化。
-- git：本地 commit **5175b9a**（5 files changed, +636/-17）成功；`pull --rebase`/`push origin master` 两次均失败——`Failed to connect to github.com:443`（curl 15s 超时，环境无代理）。本地工作已保存，待网络恢复后补 push；历史 author 为 yunming888 <212150@qq.com>，本次已设为仓内 local config（此前未设，首次 commit 报 Author identity unknown）。
+- git：本地 commit **5175b9a**（5 files changed, +636/-17）成功；`pull --rebase`/`push origin master` 两次均失败——`Failed to connect to github.com:443`（curl 15s 超时，环境无代理）。本地工作已保存，**2026-12-10 08:xx 已补 push 成功**；历史 author 为 yunming888 <212150@qq.com>，本次已设为仓内 local config（此前未设，首次 commit 报 Author identity unknown）。
 
 ### 2026-12-07 07:37 ✅（v2.0 第9跑 · 周一 · --3d-only）
 - 脚本 exit 0，无「⚠️ 运行告警」，数据新鲜度 3D gap=0（中福彩官方主源，抓至 2026326）。报告 unified_2026-12-07.md + 日报 2026-12-07.md。
