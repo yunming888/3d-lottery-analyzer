@@ -30,7 +30,7 @@ from trading_day import is_trading_day, expected_qihao_for_date
 import period_util
 from atomic_io import save_json_atomic, load_json_checked
 from alerts import ALERTS
-from size_pattern_daily import build_extra_notes, groups_payload, ENGINE_VERSION as SIZE_VERSION
+from size_pattern_daily import build_extra_notes, groups_payload, engine_version_for
 
 # 3D 出号模式（钟摆直选，2026-09-29 起；旧 v6 直选定位+和值带已替换）
 try:
@@ -619,7 +619,7 @@ def main():
             if extra:
                 recs = recs + extra
                 info["push_type"] = "钟摆直选+大小形态两组"
-                cb["engine_label"] = ENGINE_VERSION + " + " + SIZE_VERSION
+                cb["engine_label"] = ENGINE_VERSION + " + " + engine_version_for(TODAY)
             info["push_count"] = len(recs)
             cb["push_count"] = len(recs)
             _merge_note = f"（其中大小形态两组 {len(extra)} 注已并入主台账）" if extra else ""

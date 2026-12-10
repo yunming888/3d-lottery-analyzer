@@ -34,7 +34,11 @@ import daily_review
 from dlt.settle import run_daily as dlt_run
 from ssq.settle import run_daily as ssq_run
 from qlc.settle import run_daily as qlc_run
-from size_pattern_daily import ENGINE_VERSION as SIZE_VERSION, EFFECTIVE_FROM as SIZE_EFFECTIVE_FROM
+from size_pattern_daily import (
+    EFFECTIVE_FROM as SIZE_EFFECTIVE_FROM,
+    V2_EFFECTIVE_FROM as SIZE_V2_EFFECTIVE_FROM,
+    engine_version_for,
+)
 from alerts import ALERTS
 import data_freshness
 LAST_FRESHNESS = {}  # 最近一次只读数据新鲜度检查结果快照（build_summary 写入）
@@ -351,7 +355,7 @@ def wechat_block(today, yesterday, r3, rd, rs, rq, rsz):
     if recs3:
         _n_sz = 16 if r3.get("size_active") else 0
         _main_recs = recs3[:len(recs3) - _n_sz] if _n_sz else recs3
-        _sz_lbl = (" + " + SIZE_VERSION) if _n_sz else ""
+        _sz_lbl = (" + " + engine_version_for(today)) if _n_sz else ""
         lines.append("今日随机采样：%d注%s（押%s）｜等同机选·无预测力【选号引擎 %s%s】" % (
             len(recs3), _3d_label, r3.get("next_qihao"), FCD_VERSION, _sz_lbl))
         if _n_sz:
@@ -378,15 +382,19 @@ def wechat_block(today, yesterday, r3, rd, rs, rq, rsz):
     else:
         lines.append("结算：已并入 3D 主台账，由上方 3D 结算行统一结算（直选精确命中 1040 元/注）")
         lines.append("成本：16注 × 2元 = 32元，已计入 3D 当日注数/成本与累计净盈亏")
-        lines.append("复盘：形态固定 大大小 / 大小小；每日按各位该侧近100期频率 TOP2 重算数字（仅投注结构偏好，无预测力）")
+        if today >= SIZE_V2_EFFECTIVE_FROM:
+            lines.append("复盘：形态按近100期八形态频率 TOP2 动态选取（A/B 各一）；每日按各位该侧近100期频率 TOP2 重算数字（仅投注结构偏好，无预测力）")
+        else:
+            lines.append("复盘：形态固定 大大小 / 大小小；每日按各位该侧近100期频率 TOP2 重算数字（仅投注结构偏好，无预测力）")
         groups = rsz.get("groups") or {}
         if groups:
-            lines.append("今日随机采样：16注（2组各8注）｜等同机选·无预测力【选号引擎 %s】" % SIZE_VERSION)
-            for _k, _pat in (("A", "大大小"), ("B", "大小小")):
-                _g = groups.get(_k) or {}
+            lines.append("今日随机采样：16注（2组各8注）｜等同机选·无预测力【选号引擎 %s】"
+                         % engine_version_for(today))
+            for _k, _g in groups.items():
+                _pat = (_g or {}).get("pattern") or ("大大小" if _k == "A" else "大小小")
                 lines.append("  %s组（%s）：%s" % (
                     _k, _pat, " ".join("".join(str(x) for x in n)
-                                      for n in (_g.get("notes") or []))))
+                                      for n in ((_g or {}).get("notes") or []))))
         else:
             lines.append("今日随机采样：无（休市 / 数据滞后）")
 
@@ -617,14 +625,20 @@ def write_unified_report(today, yesterday, r3, rd, rs, rq, rsz, wechat):
              "**等同投注站机选，不具备预测能力**。\n")
     L.append("> 开奖随机且每期独立，不存在可推算的下期号码；任何声称能预测或收费荐号者均属诈骗。"
              "仅供学习研究，不构成投注建议。\n")
-    L.append("- 引擎：%s｜形态固定 大大小 / 大小小｜每日按各位该侧近100期频率 TOP2 重算数字\n" % SIZE_VERSION)
+    if today >= SIZE_V2_EFFECTIVE_FROM:
+        _shape_rule = "形态按近100期八形态频率 TOP2 动态选取"
+    else:
+        _shape_rule = "形态固定 大大小 / 大小小"
+    L.append("- 引擎：%s｜%s｜每日按各位该侧近100期频率 TOP2 重算数字\n"
+             % (engine_version_for(today), _shape_rule))
     L.append("- 成本：16注 × 2元 = 32元/天，**已并入上方福彩3D当日注数/成本与累计净盈亏**，不另设台账\n")
     L.append("- 结算：由 3D 主台账统一结算（直选精确命中 1040 元/注，组选集合相同不算中奖）\n")
     _groups = rsz.get("groups") or {}
     if _groups:
-        L.append("- 今日随机采样（16注）｜等同机选·无预测力【选号引擎 %s】：\n" % SIZE_VERSION)
-        for _k, _pat in (("A", "大大小"), ("B", "大小小")):
-            _g = _groups.get(_k) or {}
+        L.append("- 今日随机采样（16注）｜等同机选·无预测力【选号引擎 %s】：\n"
+                 % engine_version_for(today))
+        for _k, _g in _groups.items():
+            _pat = (_g or {}).get("pattern") or ("大大小" if _k == "A" else "大小小")
             L.append("  - %s组（%s）：%s\n" % (
                 _k, _pat, " ".join("".join(str(x) for x in n)
                                   for n in (_g.get("notes") or []))))
