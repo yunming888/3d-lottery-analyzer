@@ -54,6 +54,7 @@ ENGINE_VERSION = "大小形态v2"          # 当前版本（v2 生效日起用�
 LEGACY_ENGINE_VERSION = "大小形态v1"    # 历史版本（仅 11-05 ~ 12-10 回看用）
 EFFECTIVE_FROM = "2026-11-05"          # 并入主台账生效日（昨日段拆分依赖，勿改）
 V2_EFFECTIVE_FROM = "2026-12-11"       # 形态动态化生效日（云明 2026-12-10 选定 A 方案）
+AVOID_LAST_EFFECTIVE_FROM = "2026-12-15"  # 回避上期开奖号生效日（云明 2026-12-15 指令，仅剔除三位完全相同+等数补位）
 LEGACY_GROUP_PATTERNS = (("A", "大大小"), ("B", "大小小"))  # v1 固定形态，历史口径
 GROUP_KEYS = ("A", "B")
 PER_POS = (2, 2, 2)                    # 各位候选数 → 2×2×2 = 8 注/组
@@ -115,6 +116,41 @@ def _normalize(history):
     return out
 
 
+def _avoid_exact(notes, recs, pat, last_nums):
+    """剔除与最新开奖号三位完全相同的注，用同形态、频率次优的数字等数补位。
+    逐位替换（百→十→个），候选取该侧近100期频率 TOP5，保持形态不变；
+    要求补位注不等于上期号、不在原 notes 中，且形态仍 == pat。注数恒定。"""
+    w = recs[-WINDOW_FREQ:]
+    from collections import Counter
+    existing = {tuple(n) for n in notes}
+    result = [list(n) for n in notes]
+    for idx, note in enumerate(result):
+        if list(note) != list(last_nums):
+            continue
+        # 撞车注：逐位尝试用同侧次优数字替换（百→十→个），保持形态不变
+        for i in range(3):                       # i = 位索引 0百/1十/2个
+            side_i = pp.side(last_nums[i])
+            pos_i = pp.POS[i]
+            c = Counter(r[pos_i] for r in w)
+            cand = [d for d in range(10) if pp.side(d) == side_i]
+            cand.sort(key=lambda d: (-c.get(d, 0), d))   # 该侧频率降序
+            for d in cand:
+                trial = list(note)
+                trial[i] = d
+                if tuple(trial) == tuple(last_nums) or tuple(trial) in existing:
+                    continue
+                if pp.pattern_of({"bai": trial[0], "shi": trial[1], "ge": trial[2]}) != pat:
+                    continue
+                result[idx] = trial
+                existing.add(tuple(trial))
+                break
+            else:
+                continue                          # 该位无可用，换下一位试
+            break
+        # 极端兜底：三位都无可用次优时保留原注（理论不可达，5个数字必有次优）
+    return result
+
+
 def gen_groups(history, today=None):
     """返回 {"A": {"pattern","notes"}, "B": {...}}；未生效/休市/数据不足返回 {}。"""
     today = today or datetime.now().strftime("%Y-%m-%d")
@@ -128,12 +164,18 @@ def gen_groups(history, today=None):
     recs = _normalize(history)
     if len(recs) < 30:
         return {}
+    # 云明 2026-12-15 指令：回避最新开奖号（仅三位完全相同），等数补位、注数/形态不变；
+    # 生效日分级，历史日期不回改，回测口径不受影响。
+    last_nums = [recs[-1][p] for p in ("bai", "shi", "ge")]
+    avoid = today >= AVOID_LAST_EFFECTIVE_FROM
     out = {}
     for key, pat in group_patterns(recs, today):
         nt = pp.build_notes(None, PER_POS, recs, WINDOW_FREQ, pat)
         notes = [list(n) for n in nt["notes"]]
         if len(notes) != NOTES_PER_GROUP:
             raise RuntimeError("组 %s(%s) 注数异常：%d（应为 8）" % (key, pat, len(notes)))
+        if avoid and any(list(n) == last_nums for n in notes):
+            notes = _avoid_exact(notes, recs, pat, last_nums)
         out[key] = {"pattern": pat, "notes": notes}
     return out
 
@@ -224,6 +266,18 @@ def _selftest():
     assert gen_groups(recs, "2026-11-04") == {}, "生效前不应出号"
     assert build_extra_notes(recs, "2026-11-04") == [], "生效前不应追加"
     print("  ✅ 生效前(11-04)：返回空，不提前加注")
+
+    # 回避上期号（云明 2026-12-15）：仅完全相同剔除+等数补位，形态/注数不变；历史日不回改
+    _demo = [[8, 8, 1], [8, 8, 3], [8, 5, 1], [8, 5, 3],
+             [9, 8, 1], [9, 8, 3], [9, 5, 1], [9, 5, 3]]
+    _fixed = _avoid_exact(_demo, recs, "大大小", [9, 5, 3])
+    assert len(_fixed) == 8 and [9, 5, 3] not in _fixed, "上期号未剔除/注数错"
+    assert [9, 5, 1] in _fixed, "仅完全相同：951(差1位)应保留"
+    assert all(pp.pattern_of({"bai": n[0], "shi": n[1], "ge": n[2]}) == "大大小" for n in _fixed)
+    assert len({tuple(n) for n in _fixed}) == 8, "补位注重复"
+    _hist_group = gen_groups(recs, V2_EFFECTIVE_FROM)  # 12-11 历史日，回避未生效
+    assert _hist_group == g2, "历史日不应回改（回避仅12-15起）"
+    print("  ✅ 回避上期号(12-15起)：完全相同剔除+等数补位，差1位保留、形态/注数不变，历史不回改")
     print("SELFTEST PASS")
 
 

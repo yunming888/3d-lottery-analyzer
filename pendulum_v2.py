@@ -173,7 +173,10 @@ def pick_digits_v2(prof: dict, zone_scores: dict, zone_rank: list, n_digit: int)
 # =====================================================
 # 主分析
 # =====================================================
-def analyze_v2(records_asc: list, per_pos=PER_POS, max_notes=MAX_NOTES) -> dict:
+def analyze_v2(records_asc: list, per_pos=PER_POS, max_notes=MAX_NOTES, exclude=None) -> dict:
+    """exclude: 与最新开奖号三位完全相同的注予以剔除并等数补位（云明 2026-12-15 指令）。
+    只排除完全相同，不扩近邻；补位注仍来自同一候选池、同分区/和值约束，注数恒定。
+    exclude=None 时行为与旧版完全一致（历史回测不受影响）。"""
     vals = {p: [int(r[p]) for r in records_asc] for p, _ in POSITIONS}
 
     per_pos = list(per_pos)
@@ -239,13 +242,33 @@ def analyze_v2(records_asc: list, per_pos=PER_POS, max_notes=MAX_NOTES) -> dict:
         extra = [c for c in diverse if c not in notes][:need]
         notes = (notes + extra)[:_final_max]
 
+    # 回避上期开奖号（仅三位完全相同）：剔除后用同候选池、同分区约束的注等数补位，注数不变。
+    excluded_nums = None
+    if exclude is not None:
+        ex = tuple(int(x) for x in exclude)
+        before = len(notes)
+        kept = [c for c in notes if tuple(c["nums"]) != ex]
+        excluded_nums = before - len(kept)
+        if excluded_nums:
+            # 补位候选：全候选池中不在 kept、也不等于上期号的注，按原顺序取足
+            for c in combos:
+                if len(kept) >= before:
+                    break
+                if tuple(c["nums"]) == ex or tuple(c["nums"]) in {tuple(k["nums"]) for k in kept}:
+                    continue
+                kept.append(c)
+            notes = kept
+            if len(notes) != before:
+                raise RuntimeError("回避上期号补位失败：%d→%d注" % (before, len(notes)))
+
     latest = records_asc[-1]
     return {"mode": "v2", "windows": WINDOWS, "window_w": WINDOW_W,
             "latest_qihao": latest.get("qihao"), "latest_date": latest.get("date"),
             "latest_nums": [int(latest[p]) for p, _ in POSITIONS],
             "positions": positions, "notes": notes, "note_count": len(notes),
             "sum_band": band, "sum_band_wide": band_wide, "candidate_pool": len(combos),
-            "pool_stage": pool_stage}
+            "pool_stage": pool_stage, "exclude_applied": bool(excluded_nums),
+            "excluded_count": excluded_nums or 0}
 
 
 # =====================================================

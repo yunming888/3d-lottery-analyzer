@@ -301,16 +301,19 @@ def _generate_v2(records, info):
         LAST_GEN.update({"engine": "v2导入失败-回退v6", "note": str(e)})
         return _generate_direct(records, info, DIRECT_TARGET_NOTES)
     asc = _to_asc_records(records)
-    res = P2.analyze_v2(asc, per_pos=P2.PER_POS, max_notes=20)
+    # 云明 2026-12-15 指令：回避最新开奖号（仅三位完全相同），由引擎内剔除+等数补位
+    last_nums = [int(asc[-1][p]) for p in ("bai", "shi", "ge")] if asc else None
+    res = P2.analyze_v2(asc, per_pos=P2.PER_POS, max_notes=20, exclude=last_nums)
     notes = []
     for n in res["notes"]:
         b, s_, g = n["nums"]
         logic = "钟摆v2 " + "/".join(n["zones"]) + (" 和%d" % n["sum_val"])
         notes.append(_mk_note([b, s_, g], logic))
+    _ex = ("; 回避上期号%d注剔除+补位" % res["excluded_count"]) if res.get("exclude_applied") else ""
     LAST_GEN = {"engine": "v2钟摆直选", "target": res["note_count"], "returned": len(notes),
                 "core_notes": 0, "filled": 0,
-                "note": "和值带%d-%d; 候选%d→%d注" % (res["sum_band"][0], res["sum_band"][1],
-                                                      res["candidate_pool"], res["note_count"])}
+                "note": "和值带%d-%d; 候选%d→%d注%s" % (res["sum_band"][0], res["sum_band"][1],
+                                                        res["candidate_pool"], res["note_count"], _ex)}
     return notes
 
 
